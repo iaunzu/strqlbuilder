@@ -8,6 +8,8 @@ import io.github.iaunzu.strqlbuilder.exceptions.ParseSqlException;
 import io.github.iaunzu.strqlbuilder.hibernate.propertyeditor.BeanPropertyEditors;
 import io.github.iaunzu.strqlbuilder.utils.pojo.DefaultPojoFactory;
 import io.github.iaunzu.strqlbuilder.utils.pojo.IPojoFactory;
+import jakarta.persistence.CacheRetrieveMode;
+import jakarta.persistence.CacheStoreMode;
 import jakarta.persistence.FlushModeType;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.Parameter;
@@ -28,18 +30,17 @@ import org.hibernate.query.spi.DomainQueryExecutionContext;
 import org.hibernate.query.spi.HqlInterpretation;
 import org.hibernate.query.spi.QueryParameterImplementor;
 import org.hibernate.query.sqm.internal.DomainParameterXref;
-import org.hibernate.query.sqm.internal.QuerySqmImpl;
+import org.hibernate.query.sqm.internal.SqmQueryImpl;
 import org.hibernate.query.sqm.internal.SqmUtil;
 import org.hibernate.query.sqm.spi.SqmParameterMappingModelResolutionAccess;
 import org.hibernate.query.sqm.sql.SqmTranslation;
 import org.hibernate.query.sqm.tree.expression.SqmParameter;
 import org.hibernate.query.sqm.tree.select.SqmSelectStatement;
 import org.hibernate.sql.ast.SqlAstTranslator;
-import org.hibernate.sql.ast.spi.FromClauseAccess;
 import org.hibernate.sql.ast.tree.select.SelectStatement;
-import org.hibernate.sql.exec.spi.JdbcOperationQuerySelect;
 import org.hibernate.sql.exec.spi.JdbcParameterBindings;
 import org.hibernate.sql.exec.spi.JdbcParametersList;
+import org.hibernate.sql.exec.spi.JdbcSelect;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeansException;
@@ -48,7 +49,7 @@ public class TypedQueryImpl<X> implements StrTypedQuery<X> {
 
     private static final Logger log = LoggerFactory.getLogger(TypedQueryImpl.class);
 
-    private QuerySqmImpl<Object> delegate;
+    private SqmQueryImpl<Object> delegate;
     HqlInterpretation<Object> hqlInterpretation;
     private Aliases aliases;
     private Class<X> targetClass;
@@ -60,7 +61,7 @@ public class TypedQueryImpl<X> implements StrTypedQuery<X> {
             HqlInterpretation<Object> hqlInterpretation,
             SharedSessionContractImplementor session,
             Class<X> targetClass) {
-        this.delegate = new QuerySqmImpl<Object>(queryString, hqlInterpretation, Object.class, session);
+        this.delegate = new SqmQueryImpl<Object>(queryString, hqlInterpretation, Object.class, session);
         this.hqlInterpretation = hqlInterpretation;
         this.targetClass = targetClass;
         this.customPropertyEditors = new HashMap<>();
@@ -82,7 +83,7 @@ public class TypedQueryImpl<X> implements StrTypedQuery<X> {
         SqmTranslation<SelectStatement> sqmTraslation =
                 getSqmTraslation(sqm, hqlInterpretation.getDomainParameterXref(), delegate);
 
-        final SqlAstTranslator<JdbcOperationQuerySelect> selectTranslator = session.getJdbcServices()
+        final SqlAstTranslator<JdbcSelect> selectTranslator = session.getJdbcServices()
                 .getJdbcEnvironment()
                 .getSqlAstTranslatorFactory()
                 .buildSelectTranslator(sessionFactory, sqmTraslation.getSqlAst());
@@ -98,19 +99,16 @@ public class TypedQueryImpl<X> implements StrTypedQuery<X> {
                         domainParameterXref,
                         executionContext.getQueryParameterBindings(),
                         executionContext.getSession().getLoadQueryInfluencers(),
-                        sessionFactory,
+                        sessionFactory.getSqlTranslationEngine(),
                         true)
                 .translate();
 
-        final FromClauseAccess tableGroupAccess = sqmInterpretation.getFromClauseAccess();
         final Map<QueryParameterImplementor<?>, Map<SqmParameter<?>, List<JdbcParametersList>>> jdbcParamsXref =
                 SqmUtil.generateJdbcParamsXref(domainParameterXref, sqmInterpretation::getJdbcParamsBySqmParam);
         final JdbcParameterBindings jdbcParameterBindings = SqmUtil.createJdbcParameterBindings(
                 executionContext.getQueryParameterBindings(),
                 domainParameterXref,
                 jdbcParamsXref,
-                session.getFactory().getRuntimeMetamodels().getMappingMetamodel(),
-                tableGroupAccess::findTableGroup,
                 new SqmParameterMappingModelResolutionAccess() {
                     @Override
                     @SuppressWarnings("unchecked")
@@ -121,8 +119,7 @@ public class TypedQueryImpl<X> implements StrTypedQuery<X> {
                     }
                 },
                 session);
-        JdbcOperationQuerySelect translated =
-                selectTranslator.translate(jdbcParameterBindings, executionContext.getQueryOptions());
+        JdbcSelect translated = selectTranslator.translate(jdbcParameterBindings, executionContext.getQueryOptions());
         return translated.getSqlString();
     }
 
@@ -142,7 +139,7 @@ public class TypedQueryImpl<X> implements StrTypedQuery<X> {
                         domainParameterXref,
                         executionContext.getQueryParameterBindings(),
                         executionContext.getSession().getLoadQueryInfluencers(),
-                        sessionFactory,
+                        sessionFactory.getSqlTranslationEngine(),
                         true)
                 .translate();
         return sqmInterpretation;
@@ -152,6 +149,12 @@ public class TypedQueryImpl<X> implements StrTypedQuery<X> {
     public X getSingleResult() {
         Object rs = delegate.uniqueResult();
         return parseResultSet(rs);
+    }
+
+    @Override
+    public X getSingleResultOrNull() {
+        Object rs = delegate.uniqueResult();
+        return rs == null ? null : parseResultSet(rs);
     }
 
     @Override
@@ -341,6 +344,39 @@ public class TypedQueryImpl<X> implements StrTypedQuery<X> {
     public TypedQuery<X> setLockMode(LockModeType lockMode) {
         delegate.setLockMode(lockMode);
         return this;
+    }
+
+    @Override
+    public TypedQuery<X> setTimeout(Integer timeout) {
+        delegate.setTimeout(timeout);
+        return this;
+    }
+
+    @Override
+    public TypedQuery<X> setCacheRetrieveMode(CacheRetrieveMode cacheRetrieveMode) {
+        delegate.setCacheRetrieveMode(cacheRetrieveMode);
+        return this;
+    }
+
+    @Override
+    public TypedQuery<X> setCacheStoreMode(CacheStoreMode cacheStoreMode) {
+        delegate.setCacheStoreMode(cacheStoreMode);
+        return this;
+    }
+
+    @Override
+    public CacheRetrieveMode getCacheRetrieveMode() {
+        return delegate.getCacheRetrieveMode();
+    }
+
+    @Override
+    public CacheStoreMode getCacheStoreMode() {
+        return delegate.getCacheStoreMode();
+    }
+
+    @Override
+    public Integer getTimeout() {
+        return delegate.getTimeout();
     }
 
     @Override

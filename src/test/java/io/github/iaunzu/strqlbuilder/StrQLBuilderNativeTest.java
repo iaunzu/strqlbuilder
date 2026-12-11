@@ -14,7 +14,7 @@ import io.github.iaunzu.strqlbuilder.apptest.TestApplication;
 import io.github.iaunzu.strqlbuilder.apptest.domain.Person;
 import io.github.iaunzu.strqlbuilder.apptest.dto.Enabled;
 import io.github.iaunzu.strqlbuilder.apptest.dto.PersonDTO;
-import io.github.iaunzu.strqlbuilder.apptest.dto.PersonJava8DTO;
+import io.github.iaunzu.strqlbuilder.apptest.dto.PersonJava7DTO;
 import io.github.iaunzu.strqlbuilder.apptest.repositories.PersonRepository;
 import io.github.iaunzu.strqlbuilder.chunks.OrderBy;
 import io.github.iaunzu.strqlbuilder.hibernate.StrTypedQuery;
@@ -24,6 +24,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -49,20 +50,20 @@ public class StrQLBuilderNativeTest extends TestApplication {
     @BeforeEach
     public void init() {
         Person fakePerson = new Person();
-        fakePerson.setId(1L);
+        // fakePerson.setId(1L);
         fakePerson.setName("Luis");
         fakePerson.setSurname("Fake Person");
         fakePerson.setAlive(false);
         personRepository.save(fakePerson);
 
         Person person = new Person();
-        person.setId(2L);
+        // person.setId(2L);
         person.setName("Luis");
         person.setSurname("Labiano");
         person.setAge(11);
         person.setHeight(1.20f);
-        person.setBirthday(Calendar.getInstance());
-        person.setCreationDate(Calendar.getInstance().getTime());
+        person.setBirthday(LocalDate.now());
+        person.setCreationDate(LocalDateTime.now());
         person.setEnabled(true);
         person.setAlive(true);
         personRepository.save(person);
@@ -327,8 +328,10 @@ public class StrQLBuilderNativeTest extends TestApplication {
 
     @Test
     public void customPojoFactoryTest() {
-        NativeQueryBuilder sql =
-                SQLBuilder.createNative().select("p.birthday").from("Person p").where("p.birthday is not null");
+        NativeQueryBuilder sql = SQLBuilder.createNative()
+                .select("p.creation_date")
+                .from("Person p")
+                .where("p.birthday is not null");
 
         StrTypedQuery<LocalDate> query = sql.createQuery(entityManager, LocalDate.class);
         query.setPojoFactory(new DefaultPojoFactory<LocalDate>(LocalDate.class) {
@@ -339,10 +342,10 @@ public class StrQLBuilderNativeTest extends TestApplication {
 
             @Override
             public LocalDate parsePrimitive(Object v) {
-                if (!(v instanceof Date)) {
-                    return null;
+                if (v instanceof LocalDateTime d) {
+                    return d.toLocalDate();
                 }
-                return ((Date) v).toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+                return null;
             }
         });
         List<LocalDate> values = query.getResultList();
@@ -358,17 +361,21 @@ public class StrQLBuilderNativeTest extends TestApplication {
                 .from("Person p")
                 .where("p.birthday is not null");
 
-        StrTypedQuery<PersonJava8DTO> query = sql.createQuery(entityManager, PersonJava8DTO.class);
-        query.addCustomPropertyEditor(LocalDate.class, (Object v) -> {
-            if (!(v instanceof Date)) {
-                return null;
+        StrTypedQuery<PersonJava7DTO> query = sql.createQuery(entityManager, PersonJava7DTO.class);
+        query.addCustomPropertyEditor(Date.class, (Object v) -> {
+            if (v instanceof LocalDate d) {
+                return Date.from(d.atStartOfDay(ZoneId.systemDefault()).toInstant());
             }
-            return ((Date) v).toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+            return null;
         });
-        List<PersonJava8DTO> values = query.getResultList();
+        List<PersonJava7DTO> values = query.getResultList();
         assertThat(values, hasSize(1));
-        LocalDate today = LocalDate.now();
-        assertThat(values.get(0).getBirthDate(), is(today));
+        Calendar today = Calendar.getInstance();
+        today.set(Calendar.HOUR_OF_DAY, 0);
+        today.set(Calendar.MINUTE, 0);
+        today.set(Calendar.SECOND, 0);
+        today.set(Calendar.MILLISECOND, 0);
+        assertThat(values.get(0).getBirthDate(), is(today.getTime()));
     }
 
     @Test

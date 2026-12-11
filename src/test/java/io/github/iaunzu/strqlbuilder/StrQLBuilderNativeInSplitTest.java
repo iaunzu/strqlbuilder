@@ -13,8 +13,9 @@ import io.github.iaunzu.strqlbuilder.apptest.repositories.PersonRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,13 +32,13 @@ public class StrQLBuilderNativeInSplitTest extends TestApplication {
     @BeforeEach
     public void init() {
         Person person = new Person();
-        person.setId(1L);
+        // person.setId(1L);
         person.setName("Luis");
         person.setSurname("Labiano");
         person.setAge(11);
         person.setHeight(1.20f);
-        person.setBirthday(Calendar.getInstance());
-        person.setCreationDate(Calendar.getInstance().getTime());
+        person.setBirthday(LocalDate.now());
+        person.setCreationDate(LocalDateTime.now());
         person.setEnabled(true);
         person.setAlive(true);
         personRepository.save(person);

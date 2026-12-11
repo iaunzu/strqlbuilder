@@ -19,8 +19,9 @@ import io.github.iaunzu.strqlbuilder.pagination.PagedTypedQuery;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Arrays;
-import java.util.Calendar;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
@@ -43,20 +44,20 @@ public class StrQLBuilderJPQLTest extends TestApplication {
     @BeforeEach
     public void init() {
         Person fakePerson = new Person();
-        fakePerson.setId(1L);
+        // fakePerson.setId(1L);
         fakePerson.setName("Luis");
         fakePerson.setSurname("Fake Person");
         fakePerson.setAlive(false);
         personRepository.save(fakePerson);
 
         Person person = new Person();
-        person.setId(2L);
+        // person.setId(2L);
         person.setName("Luis");
         person.setSurname("Labiano");
         person.setAge(11);
         person.setHeight(1.20f);
-        person.setBirthday(Calendar.getInstance());
-        person.setCreationDate(Calendar.getInstance().getTime());
+        person.setBirthday(LocalDate.now());
+        person.setCreationDate(LocalDateTime.now());
         person.setEnabled(true);
         person.setAlive(true);
         personRepository.save(person);

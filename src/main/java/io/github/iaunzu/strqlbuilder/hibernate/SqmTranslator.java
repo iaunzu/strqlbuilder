@@ -3,12 +3,12 @@ package io.github.iaunzu.strqlbuilder.hibernate;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Map;
-import org.hibernate.engine.jdbc.mutation.internal.MutationQueryOptions;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.hibernate.engine.spi.SharedSessionContractImplementor;
 import org.hibernate.metamodel.mapping.MappingModelExpressible;
 import org.hibernate.query.hql.HqlTranslator;
 import org.hibernate.query.internal.ParameterMetadataImpl;
+import org.hibernate.query.internal.QueryOptionsImpl;
 import org.hibernate.query.internal.QueryParameterBindingsImpl;
 import org.hibernate.query.spi.HqlInterpretation;
 import org.hibernate.query.spi.ParameterMetadataImplementor;
@@ -21,11 +21,10 @@ import org.hibernate.query.sqm.sql.SqmTranslation;
 import org.hibernate.query.sqm.tree.expression.SqmParameter;
 import org.hibernate.query.sqm.tree.select.SqmSelectStatement;
 import org.hibernate.sql.ast.SqlAstTranslator;
-import org.hibernate.sql.ast.spi.FromClauseAccess;
 import org.hibernate.sql.ast.tree.select.SelectStatement;
-import org.hibernate.sql.exec.spi.JdbcOperationQuerySelect;
 import org.hibernate.sql.exec.spi.JdbcParameterBindings;
 import org.hibernate.sql.exec.spi.JdbcParametersList;
+import org.hibernate.sql.exec.spi.JdbcSelect;
 
 public class SqmTranslator {
 
@@ -64,7 +63,7 @@ public class SqmTranslator {
         QueryParameterBindingsImpl parameterBindings =
                 QueryParameterBindingsImpl.from(parameterMetadata, sessionFactory);
 
-        final MutationQueryOptions noQueryOptions = new MutationQueryOptions();
+        final QueryOptionsImpl noQueryOptions = new QueryOptionsImpl();
         final SqmTranslation<SelectStatement> sqmInterpretation = sessionFactory
                 .getQueryEngine()
                 .getSqmTranslatorFactory()
@@ -74,19 +73,17 @@ public class SqmTranslator {
                         domainParameterXref,
                         parameterBindings,
                         session.getLoadQueryInfluencers(),
-                        sessionFactory,
+                        sessionFactory.getSqlTranslationEngine(),
                         true)
                 .translate();
 
-        final FromClauseAccess tableGroupAccess = sqmInterpretation.getFromClauseAccess();
         final Map<QueryParameterImplementor<?>, Map<SqmParameter<?>, List<JdbcParametersList>>> jdbcParamsXref =
                 SqmUtil.generateJdbcParamsXref(domainParameterXref, sqmInterpretation::getJdbcParamsBySqmParam);
+        SqmUtil.createJdbcParameterBindings(parameterBindings, domainParameterXref, null, null, session);
         final JdbcParameterBindings jdbcParameterBindings = SqmUtil.createJdbcParameterBindings(
                 parameterBindings,
                 domainParameterXref,
                 jdbcParamsXref,
-                session.getFactory().getRuntimeMetamodels().getMappingMetamodel(),
-                tableGroupAccess::findTableGroup,
                 new SqmParameterMappingModelResolutionAccess() {
                     @Override
                     @SuppressWarnings("unchecked")
@@ -97,11 +94,11 @@ public class SqmTranslator {
                     }
                 },
                 session);
-        final SqlAstTranslator<JdbcOperationQuerySelect> selectTranslator = session.getJdbcServices()
+        final SqlAstTranslator<JdbcSelect> selectTranslator = session.getJdbcServices()
                 .getJdbcEnvironment()
                 .getSqlAstTranslatorFactory()
                 .buildSelectTranslator(sessionFactory, sqmInterpretation.getSqlAst());
-        JdbcOperationQuerySelect translated = selectTranslator.translate(jdbcParameterBindings, noQueryOptions);
+        JdbcSelect translated = selectTranslator.translate(jdbcParameterBindings, noQueryOptions);
 
         return translated.getSqlString();
     }

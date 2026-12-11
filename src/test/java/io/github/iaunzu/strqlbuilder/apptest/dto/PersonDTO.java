@@ -1,7 +1,7 @@
 package io.github.iaunzu.strqlbuilder.apptest.dto;
 
-import java.util.Calendar;
-import java.util.Date;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 public class PersonDTO {
 
@@ -10,8 +10,8 @@ public class PersonDTO {
     private String surname;
     private Integer age;
     private Float height;
-    private Calendar birthday;
-    private Date creationDate;
+    private LocalDate birthday;
+    private LocalDateTime creationDate;
     private Enabled enabled;
     private boolean alive;
     private String reallyLongPropertyToTestLongAliases;
@@ -58,19 +58,19 @@ public class PersonDTO {
         this.height = height;
     }
 
-    public Calendar getBirthday() {
+    public LocalDate getBirthday() {
         return birthday;
     }
 
-    public void setBirthday(Calendar birthday) {
+    public void setBirthday(LocalDate birthday) {
         this.birthday = birthday;
     }
 
-    public Date getCreationDate() {
+    public LocalDateTime getCreationDate() {
         return creationDate;
     }
 
-    public void setCreationDate(Date creationDate) {
+    public void setCreationDate(LocalDateTime creationDate) {
         this.creationDate = creationDate;
     }
 

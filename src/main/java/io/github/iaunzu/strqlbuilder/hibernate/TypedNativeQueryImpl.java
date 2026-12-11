@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import org.hibernate.engine.spi.SharedSessionContractImplementor;
+import org.hibernate.query.internal.NamedResultSetMappingMementoImpl;
 import org.hibernate.query.sql.internal.NativeQueryImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,7 +32,7 @@ public class TypedNativeQueryImpl<X> extends NativeQueryImpl<X> implements StrTy
     private Map<Class<?>, IPropertyEditor> customPropertyEditors;
 
     public TypedNativeQueryImpl(String sqlString, SharedSessionContractImplementor session, Class<X> targetClass) {
-        super(sqlString, session);
+        super(sqlString, new NamedResultSetMappingMementoImpl(null, List.of()), (Class<X>) Object.class, session);
         this.sqlString = sqlString;
         this.targetClass = targetClass;
         this.customPropertyEditors = new HashMap<>();
